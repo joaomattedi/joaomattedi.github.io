@@ -32,3 +32,8 @@ dist-ssr
 *.ofx
 *.OFX
 *.pdf
+
+# Volleyball group data (personal data)
+*.xlsx
+volleyball-import*.json
+image.png

@@ -1,6 +1,30 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null && request.auth.token.email != null;
+    }
+
+    function email() {
+      return request.auth.token.email.lower();
+    }
+
+    // Dono do app: está na allowlist.
+    function isOwner() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/allowlist/$(email()));
+    }
+
+    // Manager do vôlei: doc volleyball/{group}/managers/{email}.
+    function isVolleyballManager(group) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/volleyball/$(group)/managers/$(email()));
+    }
+
+    function canManageVolleyball(group) {
+      return isOwner() || isVolleyballManager(group);
+    }
+
     // Doc ID = email (lowercase) da conta Google. Existência do doc = acesso liberado.
     // Escrita só via console (admin), nunca pelo client.
     match /allowlist/{email} {
@@ -13,6 +37,30 @@ service cloud.firestore {
       allow read, write: if request.auth != null
         && request.auth.uid == uid
         && exists(/databases/$(database)/documents/allowlist/$(request.auth.token.email.lower()));
+    }
+
+    // Vôlei: dados compartilhados entre o dono e os managers do grupo.
+    match /volleyball/{group} {
+      allow read, write: if canManageVolleyball(group);
+
+      // Só o dono libera/revoga managers. Cada um pode checar o próprio acesso.
+      match /managers/{managerEmail} {
+        allow get: if signedIn() && (email() == managerEmail || isOwner());
+        allow list, write: if isOwner();
+      }
+
+      match /players/{playerId} {
+        allow read, write: if canManageVolleyball(group);
+      }
+
+      match /seasons/{season} {
+        allow read, write: if canManageVolleyball(group);
+
+        match /{sub}/{docId} {
+          allow read, write: if sub in ['dues', 'events', 'expenses', 'incomes']
+            && canManageVolleyball(group);
+        }
+      }
     }
   }
 }

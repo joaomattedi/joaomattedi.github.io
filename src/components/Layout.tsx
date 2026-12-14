@@ -19,6 +19,7 @@ const NAV_ITEMS = [
   { label: 'Treinos', path: '/workout' },
   { label: 'Rotina', path: '/routine' },
   { label: 'Dieta', path: '/diet' },
+  { label: 'Vôlei', path: '/volleyball-manager' },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {

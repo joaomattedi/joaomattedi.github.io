@@ -4,6 +4,7 @@ import Finance from '../pages/Finance';
 import Workout from '../pages/Workout';
 import Routine from '../pages/Routine';
 import Diet from '../pages/Diet';
+import Volleyball from '../pages/Volleyball';
 
 export default function AllRoutes() {
   return (
@@ -13,6 +14,7 @@ export default function AllRoutes() {
       <Route path="/workout" element={<Workout />} />
       <Route path="/routine" element={<Routine />} />
       <Route path="/diet" element={<Diet />} />
+      <Route path="/volleyball-manager" element={<Volleyball isOwner />} />
     </Routes>
   );
 }

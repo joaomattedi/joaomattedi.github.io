@@ -1,6 +1,6 @@
 import React from 'react';
 import styled from 'styled-components';
-import { useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 const Wrapper = styled.div`
@@ -63,6 +63,7 @@ const SignOutLink = styled.button`
 
 export default function Login() {
   const { user, signIn, logOut } = useAuth();
+  const isVolleyball = useLocation().pathname.startsWith('/volleyball-manager');
 
   if (user) {
     return (
@@ -76,7 +77,7 @@ export default function Login() {
 
   return (
     <Wrapper>
-      <Title>João Mattedi</Title>
+      <Title>{isVolleyball ? 'Vôlei · Gestão financeira' : 'João Mattedi'}</Title>
       <GoogleButton onClick={signIn}>
         <GoogleIcon />
         Entrar com Google

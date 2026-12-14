@@ -6,21 +6,27 @@ import { auth, googleProvider, db } from '../lib/firebase';
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [isAllowed, setIsAllowed] = useState(false);
+  const [isVolleyballManager, setIsVolleyballManager] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u?.email) {
-        try {
-          const snap = await getDoc(doc(db, 'allowlist', u.email.trim().toLowerCase()));
-          setIsAllowed(snap.exists());
-        } catch (err) {
-          console.error('allowlist check failed', err);
-          setIsAllowed(false);
-        }
+        const email = u.email.trim().toLowerCase();
+        const [allowed, manager] = await Promise.all([
+          getDoc(doc(db, 'allowlist', email)).then((s) => s.exists()).catch((err) => {
+            console.error('allowlist check failed', err);
+            return false;
+          }),
+          // Volleyball managers only get the /volleyball-manager page.
+          getDoc(doc(db, 'volleyball', 'main', 'managers', email)).then((s) => s.exists()).catch(() => false),
+        ]);
+        setIsAllowed(allowed);
+        setIsVolleyballManager(manager);
       } else {
         setIsAllowed(false);
+        setIsVolleyballManager(false);
       }
       setLoading(false);
     });
@@ -35,5 +41,7 @@ export function useAuth() {
     await signOut(auth);
   }
 
-  return { user, loading, isAllowed, signIn, logOut };
+  return {
+    user, loading, isAllowed, isVolleyballManager, signIn, logOut,
+  };
 }
