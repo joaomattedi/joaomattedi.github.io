@@ -5,33 +5,46 @@ import {
 import GlobalStyle from './globalStyle';
 import AllRoutes from './routes/Routes';
 import Layout from './components/Layout';
-import Login from './pages/Login';
+import Login from './pages/auth/Login';
+import NoAccess from './pages/auth/NoAccess';
 import Volleyball from './pages/Volleyball';
 import { useAuth } from './hooks/useAuth';
 
-function App() {
-  const { loading, isAllowed, isVolleyballManager } = useAuth();
+// Owner (allowlist) gets the whole app; a volleyball manager only gets
+// /volleyball-manager; any other signed-in account sees "Sem acesso".
+function AppContent() {
+  const {
+    user, loading, isAllowed, isVolleyballManager, signIn, logOut,
+  } = useAuth();
 
   if (loading) return null;
+  if (!user) return <Login onSignIn={signIn} />;
 
+  if (isAllowed) {
+    return (
+      <Layout>
+        <AllRoutes />
+      </Layout>
+    );
+  }
+
+  if (isVolleyballManager) {
+    return (
+      <Routes>
+        <Route path="/volleyball-manager" element={<Volleyball />} />
+        <Route path="*" element={<Navigate to="/volleyball-manager" replace />} />
+      </Routes>
+    );
+  }
+
+  return <NoAccess email={user.email} onSignOut={logOut} />;
+}
+
+export default function App() {
   return (
     <BrowserRouter>
       <GlobalStyle />
-      {isAllowed && (
-        <Layout>
-          <AllRoutes />
-        </Layout>
-      )}
-      {!isAllowed && isVolleyballManager && (
-        // Managers only see the volleyball page, without the personal sidebar.
-        <Routes>
-          <Route path="/volleyball-manager" element={<Volleyball />} />
-          <Route path="*" element={<Navigate to="/volleyball-manager" replace />} />
-        </Routes>
-      )}
-      {!isAllowed && !isVolleyballManager && <Login />}
+      <AppContent />
     </BrowserRouter>
   );
 }
-
-export default App;

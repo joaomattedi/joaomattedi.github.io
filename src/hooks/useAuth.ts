@@ -11,7 +11,9 @@ export function useAuth() {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
+      // Stay in loading until access is known, so screens never flash
+      // "Sem acesso" between sign-in and the access check.
+      setLoading(true);
       if (u?.email) {
         const email = u.email.trim().toLowerCase();
         const [allowed, manager] = await Promise.all([
@@ -28,6 +30,7 @@ export function useAuth() {
         setIsAllowed(false);
         setIsVolleyballManager(false);
       }
+      setUser(u);
       setLoading(false);
     });
     return unsubscribe;
