@@ -8,6 +8,8 @@ import {
   onSnapshot,
   query,
   orderBy,
+  writeBatch,
+  WriteBatch,
 } from 'firebase/firestore';
 import { db } from '../../../lib/firebase';
 import { Transaction } from '../types';
@@ -33,6 +35,22 @@ export function useFinance(uid: string) {
     await addDoc(collectionRef(), { ...transaction, createdAt: Date.now() });
   }, [collectionRef]);
 
+  // Adds imported transactions and removes the ones replaced by them.
+  // Firestore batches cap at 500 writes; each chunk is atomic.
+  const importTransactions = useCallback(async (list: Omit<Transaction, 'id'>[], removeIds: string[] = []) => {
+    const now = Date.now();
+    const writes = [
+      ...list.map((t, i) => (batch: WriteBatch) => batch.set(doc(collectionRef()), { ...t, createdAt: now + i })),
+      ...removeIds.map((id) => (batch: WriteBatch) => batch.delete(doc(db, 'users', uid, 'transactions', id))),
+    ];
+    for (let i = 0; i < writes.length; i += 500) {
+      const batch = writeBatch(db);
+      writes.slice(i, i + 500).forEach((write) => write(batch));
+      // eslint-disable-next-line no-await-in-loop
+      await batch.commit();
+    }
+  }, [uid, collectionRef]);
+
   const deleteTransaction = useCallback(async (id: string) => {
     await deleteDoc(doc(db, 'users', uid, 'transactions', id));
   }, [uid]);
@@ -45,12 +63,12 @@ export function useFinance(uid: string) {
     await updateDoc(doc(db, 'users', uid, 'transactions', id), { ...data });
   }, [uid]);
 
+  // Compares the YYYY-MM prefix so an invalid day (e.g. 11-31) can't spill into the next month
   const getByMonth = useCallback(
-    (year: number, month: number) =>
-      transactions.filter((t) => {
-        const d = new Date(t.date + 'T00:00:00');
-        return d.getFullYear() === year && d.getMonth() + 1 === month;
-      }),
+    (year: number, month: number) => {
+      const prefix = `${year}-${String(month).padStart(2, '0')}`;
+      return transactions.filter((t) => t.date.startsWith(prefix));
+    },
     [transactions],
   );
 
@@ -60,48 +78,50 @@ export function useFinance(uid: string) {
     return { income, expense, balance: income - expense };
   }, []);
 
-  // Copies fixed expenses from previous month into current month if not yet present
+  /**
+   * Copies fixed expenses into the given month from the most recent earlier month
+   * that has any (not just the previous one, so gaps in usage don't break it).
+   * Returns how many were added and where they came from, for user feedback.
+   */
   const seedFixedExpenses = useCallback(
     async (year: number, month: number) => {
-      const prevMonth = month === 1 ? 12 : month - 1;
-      const prevYear = month === 1 ? year - 1 : year;
+      const target = `${year}-${String(month).padStart(2, '0')}`;
+      const fixed = transactions.filter((t) => t.isFixed && t.type === 'expense');
 
-      const prevFixed = transactions.filter((t) => {
-        const d = new Date(t.date + 'T00:00:00');
-        return (
-          d.getFullYear() === prevYear &&
-          d.getMonth() + 1 === prevMonth &&
-          t.isFixed === true
-        );
+      const sourceMonth = fixed
+        .map((t) => t.date.slice(0, 7))
+        .filter((m) => m < target)
+        .sort()
+        .pop();
+      if (!sourceMonth) return { added: 0, sourceMonth: null };
+
+      const current = fixed.filter((t) => t.date.startsWith(target));
+      const lastDay = new Date(year, month, 0).getDate();
+      const toAdd = fixed
+        .filter((t) => t.date.startsWith(sourceMonth))
+        .filter((t) => !current.some((c) => c.description === t.description && c.category === t.category));
+
+      const batch = writeBatch(db);
+      const now = Date.now();
+      toAdd.forEach((t, i) => {
+        const day = Math.min(Number(t.date.slice(8, 10)), lastDay);
+        batch.set(doc(collectionRef()), {
+          type: t.type,
+          amount: t.amount,
+          description: t.description,
+          category: t.category,
+          date: `${target}-${String(day).padStart(2, '0')}`,
+          isFixed: true,
+          isPaid: false,
+          createdAt: now + i,
+          ...(t.account && { account: t.account }),
+        });
       });
-
-      if (prevFixed.length === 0) return;
-
-      const currFixed = transactions.filter((t) => {
-        const d = new Date(t.date + 'T00:00:00');
-        return d.getFullYear() === year && d.getMonth() + 1 === month && t.isFixed === true;
-      });
-
-      for (const fixed of prevFixed) {
-        const alreadyExists = currFixed.some(
-          (t) => t.description === fixed.description && t.category === fixed.category,
-        );
-        if (!alreadyExists) {
-          const day = fixed.date.split('-')[2];
-          const newDate = `${year}-${String(month).padStart(2, '0')}-${day}`;
-          await addDoc(collectionRef(), {
-            type: fixed.type,
-            amount: fixed.amount,
-            description: fixed.description,
-            category: fixed.category,
-            date: newDate,
-            isFixed: true,
-          });
-        }
-      }
+      if (toAdd.length > 0) await batch.commit();
+      return { added: toAdd.length, sourceMonth };
     },
     [transactions, collectionRef],
   );
 
-  return { transactions, loading, addTransaction, updateTransaction, deleteTransaction, togglePaid, getByMonth, getTotals, seedFixedExpenses };
+  return { transactions, loading, addTransaction, importTransactions, updateTransaction, deleteTransaction, togglePaid, getByMonth, getTotals, seedFixedExpenses };
 }

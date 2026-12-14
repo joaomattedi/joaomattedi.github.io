@@ -795,6 +795,11 @@ export const Checkbox = styled.input.attrs({ type: 'checkbox' })`
     outline: none;
     box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
   }
+
+  &:disabled {
+    cursor: not-allowed;
+    background: #f5f5f5;
+  }
 `;
 
 export const PaidCheckbox = styled(Checkbox)`

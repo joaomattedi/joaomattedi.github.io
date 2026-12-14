@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../hooks/useAuth';
 import { useFinance } from './hooks/useFinance';
 import Dashboard from './components/Dashboard';
@@ -6,6 +6,7 @@ import SpendingInsights from './components/SpendingInsights';
 import TransactionForm from './components/TransactionForm';
 import TransactionList from './components/TransactionList';
 import EditModal from './components/EditModal';
+import ImportModal from './components/ImportModal';
 import {
   PageWrapper,
   PageTitle,
@@ -60,11 +61,15 @@ export default function Finance() {
   const [sortField, setSortField] = useState<SortField>('date');
   const [sortDir, setSortDir] = useState<SortDir>('desc');
   const [seeding, setSeeding] = useState(false);
+  const [seedMessage, setSeedMessage] = useState('');
   const [fixedOpen, setFixedOpen] = useState(true);
   const [variableOpen, setVariableOpen] = useState(true);
+  const [importOpen, setImportOpen] = useState(false);
+
+  useEffect(() => setSeedMessage(''), [year, month]);
 
   const { user, logOut } = useAuth();
-  const { loading, addTransaction, updateTransaction, deleteTransaction, togglePaid, getByMonth, getTotals, seedFixedExpenses } = useFinance(user?.uid ?? '');
+  const { transactions, loading, addTransaction, importTransactions, updateTransaction, deleteTransaction, togglePaid, getByMonth, getTotals, seedFixedExpenses } = useFinance(user?.uid ?? '');
 
   const monthTransactions = getByMonth(year, month);
   const sorted = sortTransactions(monthTransactions, sortField, sortDir);
@@ -91,8 +96,24 @@ export default function Finance() {
 
   async function handleSeedFixed() {
     setSeeding(true);
-    await seedFixedExpenses(year, month);
-    setSeeding(false);
+    setSeedMessage('');
+    try {
+      const { added, sourceMonth } = await seedFixedExpenses(year, month);
+      if (!sourceMonth) {
+        setSeedMessage('Nenhuma despesa fixa em meses anteriores.');
+      } else {
+        const [y, m] = sourceMonth.split('-').map(Number);
+        const from = `${MONTHS[m - 1]} ${y}`;
+        setSeedMessage(added > 0
+          ? `${added} copiada${added > 1 ? 's' : ''} de ${from}.`
+          : `Todas as fixas de ${from} já estão neste mês.`);
+      }
+    } catch (err) {
+      setSeedMessage('Erro ao copiar despesas fixas.');
+      console.error(err);
+    } finally {
+      setSeeding(false);
+    }
   }
 
   if (loading) return <PageWrapper><PageTitle>Carregando...</PageTitle></PageWrapper>;
@@ -101,7 +122,10 @@ export default function Finance() {
     <PageWrapper>
       <ColumnHeader style={{ marginBottom: '2rem' }}>
         <PageTitle style={{ margin: 0 }}>Finanças</PageTitle>
-        <SeedButton type="button" onClick={logOut}>Sair</SeedButton>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <SeedButton type="button" onClick={() => setImportOpen(true)}>Importar extrato</SeedButton>
+          <SeedButton type="button" onClick={logOut}>Sair</SeedButton>
+        </div>
       </ColumnHeader>
 
       <Section>
@@ -158,6 +182,7 @@ export default function Finance() {
               {seeding ? 'Adicionando...' : '+ Despesas fixas'}
             </SeedButton>
           </ColumnHeader>
+          {seedMessage && <SortLabel style={{ display: 'block', marginBottom: '0.75rem' }}>{seedMessage}</SortLabel>}
 
           {fixedExpenses.length > 0 && (
             <div style={{ marginBottom: '1rem' }}>
@@ -204,6 +229,21 @@ export default function Finance() {
           transaction={editing}
           onSave={updateTransaction}
           onClose={() => setEditing(null)}
+        />
+      )}
+
+      {importOpen && (
+        <ImportModal
+          existing={transactions}
+          ownerName={user?.displayName}
+          defaultMonth={{ year, month }}
+          onImport={importTransactions}
+          onDone={(target) => {
+            setYear(target.year);
+            setMonth(target.month);
+            setImportOpen(false);
+          }}
+          onClose={() => setImportOpen(false)}
         />
       )}
     </PageWrapper>

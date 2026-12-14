@@ -11,9 +11,10 @@ export interface Transaction {
   isPaid?: boolean; // only for expenses
   createdAt?: number; // ms timestamp for insertion-order sorting
   account?: string;
+  importId?: string; // set when imported from a bank statement, used to skip duplicates
 }
 
-export const ACCOUNTS = ['PIX', 'Crédito Itaú', 'Crédito Nubank', 'Débito Nubank'] as const;
+export const ACCOUNTS = ['PIX', 'Crédito Itaú', 'Crédito Nubank', 'Débito Nubank', 'Crédito Nomad'] as const;
 
 export const EXPENSE_CATEGORIES = [
   'Mercado',
