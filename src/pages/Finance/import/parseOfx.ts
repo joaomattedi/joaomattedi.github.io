@@ -37,32 +37,47 @@ function describeChecking(memo: string) {
 
 const cents = (value: number) => Math.round(value * 100);
 
+// Nubank rounds IOF separately, so an early payment can differ by a cent or two
+const TOLERANCE_CENTS = 2;
+// A purchase can post a day or two after the payment that settled it
+const POSTING_LAG_DAYS = 5;
+
+function addDays(date: string, days: number) {
+  const d = new Date(`${date}T12:00:00`);
+  d.setDate(d.getDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 /**
- * Nubank lets you pay the open bill early. Payments settle the oldest purchases
- * first, so we walk purchases chronologically and spend the payment pool until a
- * purchase no longer fits. Purchases after the last payment are never prepaid.
- * Pool left over (e.g. the previous bill's balance) is simply not allocated.
+ * Nubank lets you pay the open bill early. The app pays exactly the purchases
+ * still open, so each early payment equals a run of consecutive unpaid purchases
+ * (in date order). A payment that matches no run (e.g. the previous bill's
+ * balance) settles nothing here; purchases no payment matches stay unpaid.
  */
 export function markPrepaid(transactions: ParsedTransaction[]) {
   const payments = transactions
     .filter((t) => t.type === 'income' && t.skipReason === 'Pagamento da fatura')
     .sort((a, b) => a.date.localeCompare(b.date));
-  if (payments.length === 0) return;
-
-  const lastPayment = payments[payments.length - 1].date;
   const purchases = transactions
     .filter((t) => t.type === 'expense')
     .sort((a, b) => a.date.localeCompare(b.date));
+  if (payments.length === 0 || purchases.length === 0) return;
 
-  let pool = payments.reduce((acc, p) => acc + cents(p.amount), 0);
-  for (const purchase of purchases) {
-    const value = cents(purchase.amount);
-    if (purchase.date > lastPayment || value > pool) break;
-    pool -= value;
-    // Exact payment-to-purchase matching is ambiguous; the first payment on or
-    // after the purchase is good enough to place it in the right month
-    purchase.paidOn = payments.find((p) => p.date >= purchase.date)?.date ?? lastPayment;
-    purchase.skipReason = 'Paga antecipadamente';
+  for (const payment of payments) {
+    const target = cents(payment.amount);
+    const latest = addDays(payment.date, POSTING_LAG_DAYS);
+    const open = purchases.filter((p) => !p.paidOn && p.date <= latest);
+
+    for (let start = 0; start < open.length; start++) {
+      let sum = 0;
+      let end = start;
+      while (end < open.length && sum < target - TOLERANCE_CENTS) sum += cents(open[end++].amount);
+      if (Math.abs(sum - target) <= TOLERANCE_CENTS) {
+        // A purchase posted after its payment still belongs to the day it was bought
+        open.slice(start, end).forEach((p) => { p.paidOn = p.date > payment.date ? p.date : payment.date; });
+        break;
+      }
+    }
   }
 }
 

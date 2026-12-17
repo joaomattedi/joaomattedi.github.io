@@ -319,9 +319,10 @@ export default function ImportModal({ existing, ownerName, defaultMonth, onImpor
                             title={row.rawDescription}
                             onChange={(e) => update(i, { description: e.target.value })}
                           />
-                          {(row.skipReason || dup) && (
+                          {(row.skipReason || row.paidOn || dup) && (
                             <div>
                               {row.skipReason && <NoteBadge tone="info">{row.skipReason}</NoteBadge>}{' '}
+                              {row.paidOn && <NoteBadge tone="info">Paga antecipadamente em {fmtDate(row.paidOn)}</NoteBadge>}{' '}
                               {dup && <NoteBadge tone="warn">{dup}</NoteBadge>}
                             </div>
                           )}
