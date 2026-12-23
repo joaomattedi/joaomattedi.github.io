@@ -1,97 +1,107 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import styled from 'styled-components';
+import { Link } from 'react-router-dom';
 import '@fontsource-variable/schibsted-grotesk';
-import { FEATURED, PROFILE, PROJECTS } from './projects';
-import {
-  Actions, Body, Brand, Button, Code, Contact, Demo, DemoLabel, Featured, FeaturedText, Footer,
-  Header, Hero, Intro, Links, List, Message, Name, Nav, Page, Photo, PrivateLink, Row,
-  SectionTitle, Tech, Year,
-} from './styles';
+import { CONTENT, SOURCE } from './content';
+import usePreferences from './usePreferences';
+import HomeTheme from './theme';
+import { Container } from './ui';
+import Header from './sections/Header';
+import Hero from './sections/Hero';
+import Experience, { Impact } from './sections/Experience';
+import Projects from './sections/Projects';
+import About, { Contact } from './sections/About';
+
+const Page = styled.div`
+  font-family: 'Schibsted Grotesk Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.6;
+
+  a {
+    color: inherit;
+    text-underline-offset: 0.2em;
+  }
+
+  a:focus-visible, button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+`;
+
+const SkipLink = styled.a`
+  position: absolute;
+  left: 1rem;
+  top: -5rem;
+  z-index: 20;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+
+  &:focus {
+    top: 0.75rem;
+  }
+`;
+
+const Footer = styled.footer`
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+  color: var(--muted);
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.5rem 1.5rem;
+    padding-top: 1.5rem;
+    padding-bottom: 2.5rem;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    margin-right: 1.25rem;
+  }
+`;
 
 export default function Home() {
+  const { lang, toggleLang } = usePreferences();
+  const t = CONTENT[lang];
+
+  useEffect(() => {
+    document.title = t.meta.title;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t.meta.description);
+  }, [t]);
+
+  // The sections don't exist yet when the browser first looks for the #hash.
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
+
   return (
     <Page>
-      <Header>
-        <Brand>João Mattedi</Brand>
-        <Nav aria-label="Principal">
-          <a href="#projetos">Projetos</a>
-          <a href="#contato">Contato</a>
-          <PrivateLink to="/entrar">Entrar</PrivateLink>
-        </Nav>
-      </Header>
+      <HomeTheme />
+      <SkipLink href="#conteudo">{t.skip}</SkipLink>
+      <Header t={t} lang={lang} onLang={toggleLang} />
 
-      <main>
-        <Hero>
-          <div>
-            <Name>João Mattedi</Name>
-            <Intro>
-              Desenvolvedor full-stack. Crio aplicações web, APIs e aplicativos de celular, do banco de dados à tela.
-            </Intro>
-            <Actions>
-              <Button $primary href="#projetos">Ver projetos</Button>
-              <Button href={PROFILE.linkedin}>LinkedIn</Button>
-            </Actions>
-          </div>
-          <Photo src="/joao.jpg" width={460} height={460} alt="João Mattedi sorrindo e fazendo joinha" />
-        </Hero>
-
-        <section id="projetos">
-          <SectionTitle>Projetos</SectionTitle>
-
-          <Featured>
-            <FeaturedText>
-              <h3>{FEATURED.title}</h3>
-              <Body>{FEATURED.description}</Body>
-              <Tech>{FEATURED.tech}</Tech>
-              <Links style={{ marginTop: '1.5rem' }}>
-                <a href={FEATURED.href}>Ver o código</a>
-              </Links>
-            </FeaturedText>
-            <Demo>
-              <div>
-                <DemoLabel>O cliente escreve</DemoLabel>
-                <Message>{FEATURED.message}</Message>
-              </div>
-              <div>
-                <DemoLabel>O sistema recebe</DemoLabel>
-                <Code>{FEATURED.result}</Code>
-              </div>
-            </Demo>
-          </Featured>
-
-          <List>
-            {PROJECTS.map((project) => (
-              <Row key={project.title}>
-                <Year>{project.year}</Year>
-                <div>
-                  <h3>{project.title}</h3>
-                  <Body>{project.description}</Body>
-                  <Tech>{project.tech}</Tech>
-                </div>
-                <Links>
-                  {project.links.map((link) => (
-                    <a key={link.href} href={link.href} aria-label={`${link.label}: ${project.title} no GitHub`}>
-                      {link.label}
-                    </a>
-                  ))}
-                </Links>
-              </Row>
-            ))}
-          </List>
-        </section>
-
-        <Contact id="contato">
-          <SectionTitle>Contato</SectionTitle>
-          <Body>O melhor caminho é me chamar no LinkedIn. Os outros projetos estão no GitHub.</Body>
-          <Actions>
-            <Button $primary href={PROFILE.linkedin}>Falar no LinkedIn</Button>
-            <Button href={PROFILE.github}>Ver o GitHub</Button>
-          </Actions>
-        </Contact>
-      </main>
+      <Container as="main" id="conteudo">
+        <Hero t={t} />
+        <Impact t={t} />
+        <Experience t={t} />
+        <Projects t={t} />
+        <About t={t} />
+        <Contact t={t} />
+      </Container>
 
       <Footer>
-        <span>João Mattedi</span>
-        <PrivateLink to="/entrar">Área privada</PrivateLink>
+        <Container>
+          <span>João Mattedi</span>
+          <span>
+            <a href={SOURCE}>{t.footer.source}</a>
+            <Link to="/entrar">{t.footer.privateArea}</Link>
+          </span>
+        </Container>
       </Footer>
     </Page>
   );
