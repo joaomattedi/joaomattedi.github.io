@@ -9,7 +9,7 @@ import Volleyball from '../pages/Volleyball';
 export default function AllRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/finance" replace />} />
+      <Route path="/entrar" element={<Navigate to="/finance" replace />} />
       <Route path="/finance" element={<Finance />} />
       <Route path="/workout" element={<Workout />} />
       <Route path="/routine" element={<Routine />} />

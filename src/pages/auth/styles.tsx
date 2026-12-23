@@ -100,6 +100,14 @@ export const ErrorText = styled.p`
 
 export const Footnote = styled.p`
   font-size: 0.75rem;
-  color: #aaa;
+  color: #767676;
   margin-top: 1rem;
+
+  & + & {
+    margin-top: 0.25rem;
+  }
+
+  a {
+    color: #111;
+  }
 `;

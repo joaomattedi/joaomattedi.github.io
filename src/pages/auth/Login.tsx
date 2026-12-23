@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Screen, Card, Badge, Title, Subtitle, PrimaryButton, ErrorText, Footnote,
 } from './styles';
@@ -19,7 +20,7 @@ interface Props {
 }
 
 // Single entry point for everyone: where the user lands after signing in
-// depends only on what their account can access (see App.tsx).
+// depends only on what their account can access (see PrivateArea.tsx).
 export default function Login({ onSignIn }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,6 +52,7 @@ export default function Login({ onSignIn }: Props) {
         </PrimaryButton>
         {error && <ErrorText>{error}</ErrorText>}
         <Footnote>Acesso apenas para contas autorizadas.</Footnote>
+        <Footnote><Link to="/">Voltar para o site</Link></Footnote>
       </Card>
     </Screen>
   );
