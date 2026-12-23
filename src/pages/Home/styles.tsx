@@ -145,6 +145,7 @@ export const Featured = styled.article`
 `;
 
 export const FeaturedText = styled.div`
+  align-self: center;
   padding: 2rem;
 
   h3 {
