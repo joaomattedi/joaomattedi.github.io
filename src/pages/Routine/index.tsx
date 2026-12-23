@@ -19,12 +19,15 @@ const ViewToggle = styled.div`display:flex;gap:2px;background:#f0f0f0;border-rad
 const ViewBtn = styled.button<{ active:boolean }>`background:${({active})=>active?'#fff':'none'};border:none;border-radius:4px;color:${({active})=>active?'#111':'#888'};cursor:pointer;font-size:0.75rem;font-weight:${({active})=>active?600:400};padding:0.25rem 0.65rem;transition:all 0.15s;font-family:inherit;box-shadow:${({active})=>active?'0 1px 2px rgba(0,0,0,0.1)':'none'}`;
 const AddBtn = styled.button`background:#111;border:none;border-radius:4px;color:#fff;cursor:pointer;font-size:0.8rem;font-weight:500;padding:0.38rem 0.75rem;font-family:inherit;white-space:nowrap;&:hover{opacity:0.8}`;
 
+const ConnectText = styled.p`font-size:0.9rem;color:#555;line-height:1.5;max-width:46ch;margin-bottom:1rem`;
+const ConnectError = styled.p`font-size:0.85rem;color:#dc2626;margin-top:0.85rem`;
+
 const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 function pad(n:number){return String(n).padStart(2,'0')}
 function getWeekStart(d:Date){const w=new Date(d);w.setDate(w.getDate()-w.getDay());return w}
 
 export default function Routine() {
-  const { events, upcomingEvents, loading, init, addEvent, updateEvent, deleteEvent } = useCalendar();
+  const { events, upcomingEvents, loading, ready, canConnect, error, init, connect, addEvent, updateEvent, deleteEvent } = useCalendar();
   const [view, setView] = useState<CalendarView>('month');
   const [current, setCurrent] = useState(new Date());
   const [modalOpen, setModalOpen] = useState(false);
@@ -51,6 +54,15 @@ export default function Routine() {
   }
 
   if(loading) return <PageWrapper><PageTitle>Carregando...</PageTitle></PageWrapper>;
+
+  if(!ready) return (
+    <PageWrapper>
+      <PageTitle>Rotina</PageTitle>
+      <ConnectText>Conecte sua agenda do Google para ver e editar seus eventos aqui.</ConnectText>
+      {canConnect && <AddBtn type="button" onClick={connect}>Conectar agenda</AddBtn>}
+      {error && <ConnectError role="alert">{error}</ConnectError>}
+    </PageWrapper>
+  );
 
   return (
     <PageWrapper>
